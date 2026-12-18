@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AttendTrack Pro — Smart Student Attendance Tracker</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slatex: {
+              950: '#060a16',
+              900: '#0b1224',
+              850: '#101a33',
+              800: '#162240',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #060a16;
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Ambient atmospheric dark gradient background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 10% 15%, rgba(99, 102, 241, 0.16), transparent 40%),
+        radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.11), transparent 36%),
+        radial-gradient(circle at 50% 95%, rgba(244, 63, 94, 0.08), transparent 42%),
+        linear-gradient(180deg, #060a16 0%, #091024 60%, #050812 100%);
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.64);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      box-shadow: 0 20px 45px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+      border-radius: 1.25rem;
+    }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.42);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      border-radius: 1rem;
+      transition: transform 0.18s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .glass-card:hover {
+      background: rgba(30, 41, 59, 0.65);
+      border-color: rgba(129, 140, 248, 0.32);
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+
+    /* Circular progress ring animation */
+    .ring-progress {
+      transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease;
+    }
+
+    /* Custom range slider */
+    input[type="range"].accent-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.9);
+      outline: none;
+    }
+    input[type="range"].accent-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #818cf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+
+    /* Modal & View fade */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 0.22s ease-out; }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/30 selection:text-indigo-200 pb-24 lg:pb-8">
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Toast Container (with optional Undo button) -->
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-5 right-4 z-[60] flex flex-col gap-2.5 max-w-sm w-full px-3 sm:px-0 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APP SHELL: Sidebar (Desktop) + Main Workspace + Bottom Nav (Mobile)   -->
+  <!-- ===================================================================== -->
+  <div class="min-h-screen max-w-[1480px] mx-auto px-3 sm:px-5 lg:px-7 py-4 sm:py-6 flex flex-col lg:flex-row gap-5">
+
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 shrink-0 glass-panel p-5 sticky top-6 h-[calc(100vh-3rem)] justify-between">
+      <div class="flex flex-col gap-6">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight text-white">AttendTrack <span class="text-indigo-400">Pro</span></h1>
+            <p class="text-[11px] text-slate-400">BSc IT • Semester Tracker</p>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex flex-col gap-1.5" aria-label="Primary Navigation">
+          <button data-tab="dashboard" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span>📊</span> <span>Dashboard</span>
+          </button>
+          <button data-tab="subjects" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span>📚</span> <span>Subjects</span>
+            <span id="sidebar-subject-count" class="ml-auto text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+          </button>
+          <button data-tab="calendar" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span>📅</span> <span>Calendar</span>
+          </button>
+          <button data-tab="timetable" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span>🕒</span> <span>Timetable</span>
+          </button>
+          <button data-tab="analytics" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span>📈</span> <span>Analytics & Log</span>
+          </button>
+          <button data-tab="settings" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span>⚙️</span> <span>Data & Backup</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Quick Action Card -->
+      <div class="glass-card p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Overall Target</span>
+          <span id="sidebar-target-badge" class="font-mono font-semibold text-indigo-300">75%</span>
+        </div>
+        <button id="sidebar-add-subject-btn" type="button" class="w-full py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition">
+          + Add New Subject
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="flex-1 min-w-0 flex flex-col gap-5">
+
+      <!-- TOP HEADER BAR -->
+      <header class="glass-panel px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 text-white text-sm font-bold">A</span>
+              <h2 id="page-title" class="text-lg sm:text-xl font-bold text-white tracking-tight">Dashboard Overview</h2>
+            </div>
+            <p id="page-subtitle" class="text-xs text-slate-400 mt-0.5">Live bunk & recovery intelligence • Saved locally</p>
+          </div>
+
+          <button id="mobile-add-subject-btn" type="button" class="sm:hidden px-3 py-2 rounded-xl bg-indigo-500 text-white text-xs font-semibold">
+            + Subject
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Global Today Date Pill -->
+          <div id="today-date-pill" class="px-3 py-1.5 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs font-mono text-slate-300">
+            --
+          </div>
+
+          <!-- Quick Mark Today Button -->
+          <button id="quick-jump-timetable-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition">
+            Mark Today's Classes
+          </button>
+        </div>
+      </header>
+
+      <!-- SMART ALERTS BANNER (Dynamic warning for subjects below target) -->
+      <div id="smart-alert-banner" class="hidden glass-panel p-4 border-rose-500/35 bg-gradient-to-r from-rose-950/65 via-slate-900/75 to-amber-950/50 animate-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start sm:items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-400/35 flex items-center justify-center text-rose-300 shrink-0 text-base">
+              ⚠️
+            </div>
+            <div>
+              <h3 id="alert-banner-title" class="text-sm font-semibold text-white">Attention Needed</h3>
+              <p id="alert-banner-desc" class="text-xs text-slate-300 mt-0.5"></p>
+            </div>
+          </div>
+          <button id="alert-view-subjects-btn" type="button" class="self-start sm:self-center px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/35 text-xs font-semibold transition shrink-0">
+            Review Subjects
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: DASHBOARD OVERVIEW                                        -->
+      <!-- ================================================================= -->
+      <section id="view-dashboard" class="tab-view flex flex-col gap-5 animate-in">
+        <!-- Top Row: Overall Progress Ring + KPI Cards + Target Slider -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Overall Circular Progress Ring Card -->
+          <div class="xl:col-span-5 glass-panel p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-6">
+            <div class="relative w-40 h-40 shrink-0 flex items-center justify-center">
+              <svg class="w-40 h-40 -rotate-90" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(51, 65, 85, 0.55)" stroke-width="10" />
+                <circle id="overall-ring-circle" class="ring-progress" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span id="overall-pct-text" class="text-3xl font-extrabold font-mono text-white">0%</span>
+                <span id="overall-status-badge" class="mt-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  Safe
+                </span>
+              </div>
+            </div>
+
+            <div class="flex-1 text-center sm:text-left space-y-2">
+              <div class="text-xs uppercase tracking-wider font-semibold text-indigo-300">Overall Attendance</div>
+              <h3 id="overall-bunk-headline" class="text-lg font-bold text-white leading-snug">Calculating...</h3>
+              <p id="overall-bunk-sub" class="text-xs text-slate-400 leading-relaxed">
+                Keep your attendance above the minimum target to stay exam-eligible.
+              </p>
+
+              <!-- Target % Slider -->
+              <div class="pt-2">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="text-slate-400">Minimum Target</span>
+                  <div class="flex items-center gap-1.5">
+                    <input id="global-target-input" type="number" min="50" max="95" value="75" class="w-14 px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-indigo-300 text-center focus:outline-none focus:border-indigo-400" />
+                    <span class="text-slate-400 font-mono">%</span>
+                  </div>
+                </div>
+                <input id="global-target-slider" type="range" min="50" max="95" value="75" class="w-full accent-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Stats Grid (Total Held, Attended, Missed, Cancelled) -->
+          <div class="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div class="glass-panel p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span>Classes Held</span>
+                <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-300 flex items-center justify-center text-sm">📘</span>
+              </div>
+              <div id="kpi-total-held" class="text-3xl font-bold font-mono text-white mt-3">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Excluding cancelled</div>
+            </div>
+
+            <div class="glass-panel p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span>Attended</span>
+                <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 flex items-center justify-center text-sm">✅</span>
+              </div>
+              <div id="kpi-total-attended" class="text-3xl font-bold font-mono text-emerald-300 mt-3">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Present records</div>
+            </div>
+
+            <div class="glass-panel p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span>Missed</span>
+                <span class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-300 flex items-center justify-center text-sm">❌</span>
+              </div>
+              <div id="kpi-total-missed" class="text-3xl font-bold font-mono text-rose-300 mt-3">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Absent records</div>
+            </div>
+
+            <div class="glass-panel p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span>Buffer / Need</span>
+                <span class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-300 flex items-center justify-center text-sm">🧮</span>
+              </div>
+              <div id="kpi-buffer-value" class="text-3xl font-bold font-mono text-amber-300 mt-3">0</div>
+              <div id="kpi-buffer-label" class="text-[11px] text-slate-400 mt-1">Safe skips</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Subject Marking Grid on Dashboard -->
+        <div class="glass-panel p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Quick Subject Action Cards</h3>
+              <p class="text-xs text-slate-400">One-tap mark Present, Absent, or Cancelled — calculations update immediately</p>
+            </div>
+            <button id="dash-view-all-subjects-btn" type="button" class="text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition">
+              Manage Subjects →
+            </button>
+          </div>
+          <div id="dashboard-subjects-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Smart Bunk / Recovery Calculator Simulator -->
+        <div class="glass-panel p-5 sm:p-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <span>🧮</span> What-If Bunk & Recovery Simulator
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Preview how attending or skipping upcoming classes impacts a subject</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select id="sim-subject-select" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400">
+              </select>
+              <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs">
+                <span class="text-slate-400">Next</span>
+                <input id="sim-count-input" type="number" min="1" max="30" value="3" class="w-12 bg-transparent font-mono text-white text-center focus:outline-none" />
+                <span class="text-slate-400">classes</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-4">
+            <div class="glass-card p-4 border-emerald-500/20">
+              <div class="text-xs text-emerald-300 font-semibold uppercase tracking-wider">If you attend all next <span id="sim-attend-n">3</span></div>
+              <div id="sim-attend-result" class="text-2xl font-bold font-mono text-white mt-1">--%</div>
+              <div id="sim-attend-delta" class="text-xs text-slate-400 mt-0.5">Projected percentage</div>
+            </div>
+            <div class="glass-card p-4 border-rose-500/20">
+              <div class="text-xs text-rose-300 font-semibold uppercase tracking-wider">If you skip all next <span id="sim-skip-n">3</span></div>
+              <div id="sim-skip-result" class="text-2xl font-bold font-mono text-white mt-1">--%</div>
+              <div id="sim-skip-delta" class="text-xs text-slate-400 mt-0.5">Projected percentage</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: SUBJECTS MANAGEMENT                                       -->
+      <!-- ================================================================= -->
+      <section id="view-subjects" class="tab-view hidden flex flex-col gap-5 animate-in">
+        <div class="glass-panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-white">Manage Semester Subjects</h3>
+            <p class="text-xs text-slate-400">Add custom courses, configure weekly schedules, or adjust individual targets</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="subject-search-input" type="text" placeholder="Filter subjects..." class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-indigo-400" />
+            <button id="subjects-add-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition">
+              + Add Subject
+            </button>
+          </div>
+        </div>
+
+        <div id="subjects-full-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: INTERACTIVE CALENDAR VIEW                                 -->
+      <!-- ================================================================= -->
+      <section id="view-calendar" class="tab-view hidden grid grid-cols-1 xl:grid-cols-12 gap-5 animate-in">
+        <!-- Monthly Calendar -->
+        <div class="xl:col-span-8 glass-panel p-5 sm:p-6">
+          <div class="flex items-center justify-between gap-2 mb-5">
+            <div>
+              <h3 id="calendar-month-label" class="text-lg font-bold text-white">December 2026</h3>
+              <p class="text-xs text-slate-400">Click any date to mark or edit attendance entries</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="cal-prev-btn" type="button" class="p-2 rounded-xl glass-card text-slate-200 hover:text-white" aria-label="Previous month">◀</button>
+              <button id="cal-today-btn" type="button" class="px-3 py-1.5 rounded-xl glass-card text-xs font-semibold text-indigo-300">Today</button>
+              <button id="cal-next-btn" type="button" class="p-2 rounded-xl glass-card text-slate-200 hover:text-white" aria-label="Next month">▶</button>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-400 mb-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Present</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Absent</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Cancelled</span>
+          </div>
+
+          <!-- Weekday Headers -->
+          <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-slate-400 mb-2">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+
+          <!-- Days Grid -->
+          <div id="calendar-days-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+        </div>
+
+        <!-- Selected Date Drawer / Panel -->
+        <div class="xl:col-span-4 glass-panel p-5 sm:p-6 flex flex-col gap-4">
+          <div class="border-b border-slate-800 pb-3">
+            <div class="text-xs uppercase tracking-wider font-semibold text-indigo-300">Selected Date</div>
+            <h4 id="cal-selected-date-title" class="text-base font-bold text-white mt-0.5">--</h4>
+            <p id="cal-selected-weekday" class="text-xs text-slate-400">--</p>
+          </div>
+
+          <!-- Quick Add Record for Selected Date -->
+          <div class="glass-card p-3.5 space-y-2.5">
+            <div class="text-xs font-semibold text-slate-200">Mark a class on this date</div>
+            <select id="cal-add-subject-select" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400"></select>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-cal-status="present" class="cal-quick-mark-btn py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition">Present</button>
+              <button data-cal-status="absent" class="cal-quick-mark-btn py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">Absent</button>
+              <button data-cal-status="cancelled" class="cal-quick-mark-btn py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-500/30 text-xs font-semibold transition">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Records for Selected Date -->
+          <div class="flex-1 flex flex-col gap-2">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Records on this date</div>
+            <div id="cal-day-records-list" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: WEEKLY TIMETABLE & ONE-TAP TODAY MARKING                  -->
+      <!-- ================================================================= -->
+      <section id="view-timetable" class="tab-view hidden flex flex-col gap-5 animate-in">
+        <!-- Today's Scheduled Classes Quick Mark Banner -->
+        <div class="glass-panel p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Today's Classes (<span id="timetable-today-name">--</span>)</h3>
+              <p class="text-xs text-slate-400">Mark all your scheduled classes for today in one place</p>
+            </div>
+            <button id="mark-all-today-present-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/35 text-xs font-semibold transition">
+              ✓ Mark All Present Today
+            </button>
+          </div>
+          <div id="timetable-today-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- Full Mon-Sun Schedule Grid -->
+        <div class="glass-panel p-5 sm:p-6">
+          <h3 class="text-base font-bold text-white mb-4">Weekly Schedule Overview (Mon – Sun)</h3>
+          <div id="timetable-week-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 5: ANALYTICS & HISTORY LOG                                   -->
+      <!-- ================================================================= -->
+      <section id="view-analytics" class="tab-view hidden flex flex-col gap-5 animate-in">
+        <!-- SVG Bar Chart Comparing Subjects vs Target Line -->
+        <div class="glass-panel p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Subject Attendance Comparison</h3>
+              <p class="text-xs text-slate-400">Bar chart compared against your minimum target threshold line</p>
+            </div>
+            <span id="analytics-target-pill" class="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-xs font-mono font-semibold">
+              Target: 75%
+            </span>
+          </div>
+          <div id="analytics-chart-container" class="space-y-3.5"></div>
+        </div>
+
+        <!-- Filterable Attendance History Log -->
+        <div class="glass-panel p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Attendance History Log</h3>
+              <p class="text-xs text-slate-400">Search, filter, or remove individual logged entries</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="log-filter-subject" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400">
+                <option value="all">All Subjects</option>
+              </select>
+              <select id="log-filter-status" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400">
+                <option value="all">All Statuses</option>
+                <option value="present">Present</option>
+                <option value="absent">Absent</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-slate-400 border-b border-slate-800 uppercase tracking-wider text-[11px]">
+                  <th class="py-2.5 pr-3">Date</th>
+                  <th class="py-2.5 px-3">Subject</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 pl-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="history-log-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 6: DATA MANAGEMENT, EXPORT & BACKUP                          -->
+      <!-- ================================================================= -->
+      <section id="view-settings" class="tab-view hidden grid grid-cols-1 md:grid-cols-2 gap-5 animate-in">
+        <!-- Export Backup Card -->
+        <div class="glass-panel p-5 sm:p-6 flex flex-col gap-4">
+          <div>
+            <h3 class="text-base font-bold text-white">Export Attendance Data</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Download a CSV spreadsheet report or a full JSON backup file.</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="export-csv-btn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/35 text-xs font-semibold transition">
+              📥 Export CSV Report
+            </button>
+            <button id="export-json-btn" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-400/35 text-xs font-semibold transition">
+              💾 Download JSON Backup
+            </button>
+          </div>
+        </div>
+
+        <!-- Import Backup Card -->
+        <div class="glass-panel p-5 sm:p-6 flex flex-col gap-4">
+          <div>
+            <h3 class="text-base font-bold text-white">Import JSON Backup</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Restore your subjects, logs, and targets from a previously saved backup.</p>
+          </div>
+          <label class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl glass-card text-xs font-semibold text-slate-200 hover:text-white cursor-pointer w-fit">
+            <span>📂 Choose JSON File</span>
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Danger Zone: Reset / Clear -->
+        <div class="md:col-span-2 glass-panel p-5 sm:p-6 border-rose-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-base font-bold text-rose-300">Reset & Storage Management</h3>
+            <p class="text-xs text-slate-400 mt-0.5">All data is automatically stored in your browser's <code class="text-slate-200">localStorage</code>.</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="reset-sample-btn" type="button" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold transition">
+              🔄 Reset to Sample Data
+            </button>
+            <button id="clear-all-btn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+              🗑️ Clear All Data
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel rounded-none border-x-0 border-b-0 px-2 py-2 flex items-center justify-around bg-slate-950/90 backdrop-blur-xl" aria-label="Mobile Navigation">
+    <button data-tab="dashboard" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <span class="text-base">📊</span><span>Home</span>
+    </button>
+    <button data-tab="subjects" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <span class="text-base">📚</span><span>Subjects</span>
+    </button>
+    <button data-tab="calendar" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <span class="text-base">📅</span><span>Calendar</span>
+    </button>
+    <button data-tab="timetable" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <span class="text-base">🕒</span><span>Schedule</span>
+    </button>
+    <button data-tab="analytics" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <span class="text-base">📈</span><span>Reports</span>
+    </button>
+    <button data-tab="settings" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <span class="text-base">⚙️</span><span>Backup</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- ADD / EDIT SUBJECT MODAL                                              -->
+  <!-- ===================================================================== -->
+  <div id="subject-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-lg p-6 animate-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="subject-modal-title" class="text-lg font-bold text-white">Add New Subject</h3>
+        <button id="close-subject-modal-btn" type="button" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <form id="subject-form" class="space-y-4">
+        <input id="subj-id-field" type="hidden" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Subject Name *</label>
+            <input id="subj-name-input" type="text" required placeholder="e.g. Cloud Computing" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Course Code</label>
+            <input id="subj-code-input" type="text" placeholder="UCS5003" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+        </div>
+
+        <!-- Weekly Schedule Checkboxes -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Weekly Schedule Days</label>
+          <div id="subj-days-selector" class="flex flex-wrap gap-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Target %</label>
+            <input id="subj-target-input" type="number" min="50" max="95" value="75" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Attended</label>
+            <input id="subj-attended-input" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Total Held</label>
+            <input id="subj-total-input" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button id="cancel-subject-modal-btn" type="button" class="px-4 py-2 rounded-xl glass-card text-xs font-semibold text-slate-300">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20">Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM CONFIRMATION MODAL (No browser alert/confirm)                  -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-sm p-6 animate-in">
+      <h3 id="confirm-title" class="text-base font-bold text-white">Are you sure?</h3>
+      <p id="confirm-message" class="text-xs text-slate-300 mt-1.5 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2.5 mt-5">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl glass-card text-xs font-semibold text-slate-300">Cancel</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION SCRIPT                                                    -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'attendtrack_pro_v1';
+    const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const WEEKDAYS_MON_FIRST = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    // Default realistic BSc IT sample dataset
+    function getSampleState() {
+      const today = new Date();
+      const isoDaysAgo = (daysAgo) => {
+        const d = new Date(today);
+        d.setDate(d.getDate() - daysAgo);
+        return formatDateISO(d);
+      };
+
+      const subjects = [
+        { id: 's-java', name: 'Java Programming', code: 'UCS4001', days: ['Mon', 'Wed', 'Fri'], target: 75, initialAttended: 18, initialTotal: 22 },
+        { id: 's-act', name: 'Actuarial Mathematics', code: 'UMA4301', days: ['Tue', 'Thu'], target: 75, initialAttended: 10, initialTotal: 16 },
+        { id: 's-cloud', name: 'Cloud Computing', code: 'UCS5003', days: ['Mon', 'Tue', 'Fri'], target: 75, initialAttended: 14, initialTotal: 16 },
+        { id: 's-dsa', name: 'Data Structures & Algo', code: 'UCS3002', days: ['Wed', 'Thu', 'Sat'], target: 75, initialAttended: 13, initialTotal: 17 },
+      ];
+
+      const logs = [
+        { id: 'l1', subjectId: 's-java', date: isoDaysAgo(0), status: 'present' },
+        { id: 'l2', subjectId: 's-cloud', date: isoDaysAgo(1), status: 'present' },
+        { id: 'l3', subjectId: 's-act', date: isoDaysAgo(2), status: 'absent' },
+        { id: 'l4', subjectId: 's-dsa', date: isoDaysAgo(2), status: 'present' },
+        { id: 'l5', subjectId: 's-java', date: isoDaysAgo(3), status: 'cancelled' },
+        { id: 'l6', subjectId: 's-cloud', date: isoDaysAgo(4), status: 'present' },
+      ];
+
+      return {
+        globalTarget: 75,
+        subjects,
+        logs,
+      };
+    }
+
+    let State = getSampleState();
+    let activeTab = 'dashboard';
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    let selectedDateISO = formatDateISO(new Date());
+    let pendingConfirmCallback = null;
+    let lastUndoAction = null;
+
+    // -------------------------------------------------------------------------
+    // Utility Helpers
+    // -------------------------------------------------------------------------
+    function formatDateISO(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(State));
+      } catch (err) {
+        console.warn('localStorage save failed:', err);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          State = getSampleState();
+          saveState();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.subjects) && Array.isArray(parsed.logs)) {
+          State = {
+            globalTarget: Number(parsed.globalTarget) || 75,
+            subjects: parsed.subjects,
+            logs: parsed.logs,
+          };
+        }
+      } catch (err) {
+        console.warn('localStorage parse failed:', err);
+        State = getSampleState();
+      }
+    }
+
+    // Core attendance math for a single subject
+    function getSubjectStats(subject) {
+      const subjLogs = State.logs.filter((l) => l.subjectId === subject.id);
+      const logPresent = subjLogs.filter((l) => l.status === 'present').length;
+      const logAbsent = subjLogs.filter((l) => l.status === 'absent').length;
+      const logCancelled = subjLogs.filter((l) => l.status === 'cancelled').length;
+
+      const attended = (Number(subject.initialAttended) || 0) + logPresent;
+      const held = (Number(subject.initialTotal) || 0) + logPresent + logAbsent;
+      const missed = Math.max(0, held - attended);
+      const target = Number(subject.target) || State.globalTarget || 75;
+      const pct = held > 0 ? (attended / held) * 100 : 100;
+
+      // Bunk / Recovery calculation
+      const t = target / 100;
+      let canSkip = 0;
+      let mustAttend = 0;
+      let message = '';
+
+      if (held === 0) {
+        message = 'No classes logged yet';
+      } else if (pct >= target) {
+        // Max x such that attended / (held + x) >= t
+        canSkip = t > 0 ? Math.floor((attended / t) - held) : 99;
+        canSkip = Math.max(0, canSkip);
+        message = canSkip > 0
+          ? `Can safely skip ${canSkip} ${canSkip === 1 ? 'class' : 'classes'}`
+          : 'On the edge — do not skip next class';
+      } else {
+        // Min y such that (attended + y) / (held + y) >= t
+        mustAttend = t < 1 ? Math.ceil((t * held - attended) / (1 - t)) : 1;
+        mustAttend = Math.max(1, mustAttend);
+        message = `Attend next ${mustAttend} ${mustAttend === 1 ? 'class' : 'classes'} to hit ${target}%`;
+      }
+
+      let status = 'safe';
+      if (held > 0 && pct < target) status = 'danger';
+      else if (held > 0 && pct < target + 5) status = 'warning';
+
+      return { attended, held, missed, cancelled: logCancelled, pct, target, canSkip, mustAttend, message, status };
+    }
+
+    function getOverallStats() {
+      let totalAttended = 0;
+      let totalHeld = 0;
+      let totalCancelled = 0;
+
+      State.subjects.forEach((s) => {
+        const st = getSubjectStats(s);
+        totalAttended += st.attended;
+        totalHeld += st.held;
+        totalCancelled += st.cancelled;
+      });
+
+      const totalMissed = Math.max(0, totalHeld - totalAttended);
+      const target = Number(State.globalTarget) || 75;
+      const pct = totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0;
+      const t = target / 100;
+
+      let canSkip = 0;
+      let mustAttend = 0;
+      if (totalHeld > 0 && pct >= target) {
+        canSkip = Math.max(0, Math.floor((totalAttended / t) - totalHeld));
+      } else if (totalHeld > 0) {
+        mustAttend = Math.max(1, Math.ceil((t * totalHeld - totalAttended) / (1 - t)));
+      }
+
+      let status = totalHeld === 0 ? 'safe' : pct >= target + 5 ? 'safe' : pct >= target ? 'warning' : 'danger';
+      return { totalAttended, totalHeld, totalMissed, totalCancelled, pct, target, canSkip, mustAttend, status };
+    }
+
+    // -------------------------------------------------------------------------
+    // Toast & Confirmation Modal
+    // -------------------------------------------------------------------------
+    function showToast(message, tone = 'info', allowUndo = false) {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'border-indigo-400/40 text-indigo-200',
+        present: 'border-emerald-400/45 text-emerald-200',
+        absent: 'border-rose-400/45 text-rose-200',
+        cancelled: 'border-amber-400/45 text-amber-200',
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto glass-panel px-4 py-3 border ${colors[tone] || colors.info} bg-slate-900/95 flex items-center justify-between gap-3 text-xs animate-in`;
+      toast.innerHTML = `
+        <span class="text-slate-100 leading-snug">${escapeHtml(message)}</span>
+        <div class="flex items-center gap-2 shrink-0">
+          ${allowUndo && lastUndoAction ? `<button type="button" class="toast-undo-btn font-semibold text-indigo-300 hover:text-indigo-200 underline underline-offset-2">Undo</button>` : ''}
+          <button type="button" class="toast-close-btn text-slate-400 hover:text-white">✕</button>
+        </div>
+      `;
+
+      const remove = () => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 180);
+      };
+
+      toast.querySelector('.toast-close-btn').addEventListener('click', remove);
+      const undoBtn = toast.querySelector('.toast-undo-btn');
+      if (undoBtn) {
+        undoBtn.addEventListener('click', () => {
+          if (lastUndoAction) {
+            lastUndoAction();
+            lastUndoAction = null;
+          }
+          remove();
+        });
+      }
+
+      container.appendChild(toast);
+      setTimeout(remove, 4800);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Actions: Mark Attendance, Add/Edit/Delete Subject
+    // -------------------------------------------------------------------------
+    function markAttendance(subjectId, status, dateISO = formatDateISO(new Date())) {
+      const subject = State.subjects.find((s) => s.id === subjectId);
+      if (!subject) return;
+
+      const entry = {
+        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        subjectId,
+        date: dateISO,
+        status,
+      };
+      State.logs.unshift(entry);
+      saveState();
+
+      lastUndoAction = () => {
+        State.logs = State.logs.filter((l) => l.id !== entry.id);
+        saveState();
+        renderAll();
+        showToast(`Undid ${status} mark for ${subject.name}`, 'info');
+      };
+
+      renderAll();
+      const label = status === 'present' ? 'Present' : status === 'absent' ? 'Absent' : 'Cancelled';
+      showToast(`Marked ${label} for ${subject.name} (${dateISO})`, status, true);
+    }
+
+    function deleteLogEntry(logId) {
+      State.logs = State.logs.filter((l) => l.id !== logId);
+      saveState();
+      renderAll();
+      showToast('Attendance record deleted', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // Rendering Functions
+    // -------------------------------------------------------------------------
+    function statusBadgeHTML(status) {
+      if (status === 'danger') {
+        return `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">Danger</span>`;
+      }
+      if (status === 'warning') {
+        return `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Warning</span>`;
+      }
+      return `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Safe</span>`;
+    }
+
+    function buildSubjectCardHTML(subject, showManageButtons = false) {
+      const st = getSubjectStats(subject);
+      const barColor = st.status === 'danger' ? 'bg-rose-500' : st.status === 'warning' ? 'bg-amber-400' : 'bg-emerald-400';
+      const pctColor = st.status === 'danger' ? 'text-rose-300' : st.status === 'warning' ? 'text-amber-300' : 'text-emerald-300';
+
+      return `
+        <div class="glass-card p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h4 class="text-sm font-bold text-white truncate">${escapeHtml(subject.name)}</h4>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                ${subject.code ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-indigo-300">${escapeHtml(subject.code)}</span>` : ''}
+                <span class="text-[11px] text-slate-400">${(subject.days || []).join(', ') || 'No schedule set'}</span>
+              </div>
+            </div>
+            ${statusBadgeHTML(st.status)}
+          </div>
+
+          <div class="flex items-end justify-between">
+            <div>
+              <div class="text-2xl font-extrabold font-mono ${pctColor}">${st.held > 0 ? st.pct.toFixed(1) : '0.0'}%</div>
+              <div class="text-[11px] text-slate-400 font-mono">${st.attended} / ${st.held} held · Target ${st.target}%</div>
+            </div>
+            <div class="text-right text-[11px] leading-snug max-w-[140px] ${st.status === 'danger' ? 'text-rose-300' : 'text-emerald-300'} font-medium">
+              ${escapeHtml(st.message)}
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden">
+            <div class="h-full rounded-full ${barColor} transition-all duration-500" style="width: ${Math.min(100, st.held > 0 ? st.pct : 0)}%"></div>
+          </div>
+
+          <!-- One-Tap Attendance Buttons -->
+          <div class="grid grid-cols-3 gap-1.5 pt-1">
+            <button data-mark-id="${subject.id}" data-mark-status="present" class="quick-mark-btn py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition">
+              + Present
+            </button>
+            <button data-mark-id="${subject.id}" data-mark-status="absent" class="quick-mark-btn py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[11px] font-semibold transition">
+              + Absent
+            </button>
+            <button data-mark-id="${subject.id}" data-mark-status="cancelled" class="quick-mark-btn py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-[11px] font-semibold transition">
+              + Cancel
+            </button>
+          </div>
+
+          ${showManageButtons ? `
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+              <button data-edit-id="${subject.id}" class="subj-edit-btn text-xs text-indigo-300 hover:text-indigo-200 font-medium px-2 py-1 rounded-lg hover:bg-indigo-500/10">Edit</button>
+              <button data-del-id="${subject.id}" class="subj-del-btn text-xs text-rose-400 hover:text-rose-300 font-medium px-2 py-1 rounded-lg hover:bg-rose-500/10">Delete</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderNavigation() {
+      const titles = {
+        dashboard: ['Dashboard Overview', 'Live bunk & recovery intelligence • Saved locally'],
+        subjects: ['Subjects Management', 'Add, edit, or remove courses and targets'],
+        calendar: ['Interactive Calendar', 'Color-coded attendance history by date'],
+        timetable: ['Weekly Timetable', 'See your Mon–Sun schedule and mark today in one tap'],
+        analytics: ['Analytics & History Log', 'Compare all subjects and filter attendance records'],
+        settings: ['Data & Backup', 'Export CSV/JSON reports or manage local storage'],
+      };
+      const [title, sub] = titles[activeTab] || titles.dashboard;
+      document.getElementById('page-title').textContent = title;
+      document.getElementById('page-subtitle').textContent = sub;
+
+      document.querySelectorAll('.tab-view').forEach((v) => v.classList.add('hidden'));
+      document.getElementById(`view-${activeTab}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === activeTab;
+        if (btn.closest('aside')) {
+          btn.className = isActive
+            ? 'nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 transition'
+            : 'nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent transition';
+        } else {
+          btn.className = isActive
+            ? 'nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-indigo-300 bg-indigo-500/15'
+            : 'nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-400';
+        }
+      });
+    }
+
+    function renderSmartAlertBanner() {
+      const below = State.subjects
+        .map((s) => ({ name: s.name, st: getSubjectStats(s) }))
+        .filter((x) => x.st.held > 0 && x.st.pct < x.st.target);
+
+      const banner = document.getElementById('smart-alert-banner');
+      if (below.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+      document.getElementById('alert-banner-title').textContent =
+        `${below.length} ${below.length === 1 ? 'Subject is' : 'Subjects are'} Below Target Attendance`;
+      document.getElementById('alert-banner-desc').textContent =
+        below.map((b) => `${b.name} (${b.st.pct.toFixed(1)}% — attend next ${b.st.mustAttend})`).join(' • ');
+    }
+
+    function renderDashboard() {
+      const ov = getOverallStats();
+      const ring = document.getElementById('overall-ring-circle');
+      const circumference = 2 * Math.PI * 50; // ~314.16
+      const offset = circumference - (Math.min(100, ov.pct) / 100) * circumference;
+      ring.style.strokeDashoffset = offset.toFixed(2);
+      ring.style.stroke = ov.status === 'danger' ? '#f43f5e' : ov.status === 'warning' ? '#f59e0b' : '#10b981';
+
+      document.getElementById('overall-pct-text').textContent = ov.totalHeld > 0 ? `${ov.pct.toFixed(1)}%` : '0%';
+      const badge = document.getElementById('overall-status-badge');
+      badge.textContent = ov.status === 'danger' ? 'Danger' : ov.status === 'warning' ? 'Close' : 'Safe';
+      badge.className = ov.status === 'danger'
+        ? 'mt-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30'
+        : ov.status === 'warning'
+        ? 'mt-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30'
+        : 'mt-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+
+      document.getElementById('kpi-total-held').textContent = ov.totalHeld;
+      document.getElementById('kpi-total-attended').textContent = ov.totalAttended;
+      document.getElementById('kpi-total-missed').textContent = ov.totalMissed;
+
+      const bufVal = document.getElementById('kpi-buffer-value');
+      const bufLbl = document.getElementById('kpi-buffer-label');
+      if (ov.totalHeld === 0) {
+        bufVal.textContent = '0';
+        bufLbl.textContent = 'No classes yet';
+        document.getElementById('overall-bunk-headline').textContent = 'Start logging your classes';
+      } else if (ov.pct >= ov.target) {
+        bufVal.textContent = `+${ov.canSkip}`;
+        bufVal.className = 'text-3xl font-bold font-mono text-emerald-300 mt-3';
+        bufLbl.textContent = 'Safe skips available';
+        document.getElementById('overall-bunk-headline').textContent =
+          ov.canSkip > 0 ? `You can safely skip ${ov.canSkip} classes` : 'Stay sharp — 0 skips left';
+      } else {
+        bufVal.textContent = `${ov.mustAttend}`;
+        bufVal.className = 'text-3xl font-bold font-mono text-rose-300 mt-3';
+        bufLbl.textContent = 'Consecutive classes needed';
+        document.getElementById('overall-bunk-headline').textContent =
+          `Attend next ${ov.mustAttend} classes to recover`;
+      }
+
+      document.getElementById('global-target-slider').value = ov.target;
+      document.getElementById('global-target-input').value = ov.target;
+      document.getElementById('sidebar-target-badge').textContent = `${ov.target}%`;
+      document.getElementById('sidebar-subject-count').textContent = State.subjects.length;
+
+      // Dashboard quick cards
+      const grid = document.getElementById('dashboard-subjects-grid');
+      if (State.subjects.length === 0) {
+        grid.innerHTML = `<div class="md:col-span-2 xl:col-span-3 text-center py-8 text-xs text-slate-400 glass-card">No subjects added yet. Click "+ Add New Subject" to get started.</div>`;
+      } else {
+        grid.innerHTML = State.subjects.map((s) => buildSubjectCardHTML(s, false)).join('');
+        attachQuickMarkListeners(grid);
+      }
+
+      // What-if simulator
+      renderSimulator();
+    }
+
+    function renderSimulator() {
+      const sel = document.getElementById('sim-subject-select');
+      const prevVal = sel.value;
+      sel.innerHTML = State.subjects
+        .map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`)
+        .join('');
+      if (prevVal && State.subjects.some((s) => s.id === prevVal)) sel.value = prevVal;
+
+      const count = Math.max(1, Number(document.getElementById('sim-count-input').value) || 3);
+      document.getElementById('sim-attend-n').textContent = count;
+      document.getElementById('sim-skip-n').textContent = count;
+
+      const subj = State.subjects.find((s) => s.id === sel.value);
+      if (!subj) {
+        document.getElementById('sim-attend-result').textContent = '--%';
+        document.getElementById('sim-skip-result').textContent = '--%';
+        return;
+      }
+      const st = getSubjectStats(subj);
+      const attendPct = ((st.attended + count) / (st.held + count)) * 100;
+      const skipPct = (st.attended / (st.held + count)) * 100;
+      const diffAttend = attendPct - (st.held > 0 ? st.pct : 0);
+      const diffSkip = skipPct - (st.held > 0 ? st.pct : 0);
+
+      document.getElementById('sim-attend-result').textContent = `${attendPct.toFixed(1)}%`;
+      document.getElementById('sim-attend-delta').textContent = `Current: ${st.held > 0 ? st.pct.toFixed(1) : '0.0'}% (${diffAttend >= 0 ? '+' : ''}${diffAttend.toFixed(1)}%)`;
+
+      document.getElementById('sim-skip-result').textContent = `${skipPct.toFixed(1)}%`;
+      document.getElementById('sim-skip-delta').textContent = `Current: ${st.held > 0 ? st.pct.toFixed(1) : '0.0'}% (${diffSkip.toFixed(1)}%)`;
+    }
+
+    function renderSubjectsTab() {
+      const q = (document.getElementById('subject-search-input').value || '').trim().toLowerCase();
+      const filtered = State.subjects.filter((s) =>
+        s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q)
+      );
+
+      const grid = document.getElementById('subjects-full-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="md:col-span-2 xl:col-span-3 text-center py-10 text-xs text-slate-400 glass-panel">No matching subjects found.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((s) => buildSubjectCardHTML(s, true)).join('');
+      attachQuickMarkListeners(grid);
+
+      grid.querySelectorAll('.subj-edit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openSubjectModal(btn.dataset.editId));
+      });
+      grid.querySelectorAll('.subj-del-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const s = State.subjects.find((x) => x.id === btn.dataset.delId);
+          if (!s) return;
+          openConfirmModal('Delete Subject', `Delete "${s.name}" and all its logged attendance records?`, () => {
+            State.subjects = State.subjects.filter((x) => x.id !== s.id);
+            State.logs = State.logs.filter((l) => l.subjectId !== s.id);
+            saveState();
+            renderAll();
+            showToast(`Deleted "${s.name}"`, 'info');
+          });
+        });
+      });
+    }
+
+    function renderCalendar() {
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      document.getElementById('calendar-month-label').textContent = `${monthNames[calMonth]} ${calYear}`;
+
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayISO = formatDateISO(new Date());
+
+      const grid = document.getElementById('calendar-days-grid');
+      let html = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-14 sm:h-16 rounded-xl bg-slate-900/20"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayLogs = State.logs.filter((l) => l.date === iso);
+        const isSelected = iso === selectedDateISO;
+        const isToday = iso === todayISO;
+
+        const dots = dayLogs.slice(0, 4).map((l) => {
+          const c = l.status === 'present' ? 'bg-emerald-400' : l.status === 'absent' ? 'bg-rose-400' : 'bg-amber-400';
+          return `<span class="w-1.5 h-1.5 rounded-full ${c}"></span>`;
+        }).join('');
+
+        html += `
+          <button
+            type="button"
+            data-date="${iso}"
+            class="cal-day-cell h-14 sm:h-16 rounded-xl p-1.5 flex flex-col items-center justify-between border transition ${
+              isSelected
+                ? 'bg-indigo-500/25 border-indigo-400 text-white'
+                : isToday
+                ? 'bg-slate-800/80 border-emerald-400/50 text-emerald-200'
+                : 'bg-slate-900/45 border-slate-800/70 text-slate-300 hover:bg-slate-800/70'
+            }"
+          >
+            <span class="text-xs font-mono font-semibold">${d}</span>
+            <div class="flex items-center justify-center gap-1 min-h-[8px]">${dots}</div>
+          </button>
+        `;
+      }
+
+      grid.innerHTML = html;
+      grid.querySelectorAll('.cal-day-cell').forEach((cell) => {
+        cell.addEventListener('click', () => {
+          selectedDateISO = cell.dataset.date;
+          renderCalendar();
+        });
+      });
+
+      // Side drawer for selected date
+      const selDate = new Date(selectedDateISO + 'T12:00:00');
+      document.getElementById('cal-selected-date-title').textContent = selectedDateISO;
+      document.getElementById('cal-selected-weekday').textContent = WEEKDAYS[selDate.getDay()];
+
+      const calSubjSel = document.getElementById('cal-add-subject-select');
+      const prev = calSubjSel.value;
+      calSubjSel.innerHTML = State.subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      if (prev && State.subjects.some((s) => s.id === prev)) calSubjSel.value = prev;
+
+      const listEl = document.getElementById('cal-day-records-list');
+      const logsForDay = State.logs.filter((l) => l.date === selectedDateISO);
+      if (logsForDay.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 glass-card">No classes marked on this date yet.</div>`;
+      } else {
+        listEl.innerHTML = logsForDay.map((l) => {
+          const subj = State.subjects.find((s) => s.id === l.subjectId);
+          const color = l.status === 'present' ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30' : l.status === 'absent' ? 'text-rose-300 bg-rose-500/15 border-rose-500/30' : 'text-amber-300 bg-amber-500/15 border-amber-500/30';
+          return `
+            <div class="glass-card p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-white truncate">${escapeHtml(subj ? subj.name : 'Unknown Subject')}</div>
+                <span class="inline-block mt-1 text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border ${color}">${l.status}</span>
+              </div>
+              <button data-del-log="${l.id}" class="del-log-btn text-xs text-slate-400 hover:text-rose-300 px-2 py-1" title="Delete record">✕</button>
+            </div>
+          `;
+        }).join('');
+        listEl.querySelectorAll('.del-log-btn').forEach((btn) => {
+          btn.addEventListener('click', () => deleteLogEntry(btn.dataset.delLog));
+        });
+      }
+    }
+
+    function renderTimetable() {
+      const todayName = WEEKDAYS[new Date().getDay()];
+      document.getElementById('timetable-today-name').textContent = todayName;
+
+      const todaySubjects = State.subjects.filter((s) => (s.days || []).includes(todayName));
+      const todayList = document.getElementById('timetable-today-list');
+      if (todaySubjects.length === 0) {
+        todayList.innerHTML = `<div class="md:col-span-2 text-xs text-slate-400 text-center py-6 glass-card">No classes scheduled for ${todayName}. Enjoy your day off!</div>`;
+      } else {
+        todayList.innerHTML = todaySubjects.map((s) => buildSubjectCardHTML(s, false)).join('');
+        attachQuickMarkListeners(todayList);
+      }
+
+      const weekGrid = document.getElementById('timetable-week-grid');
+      weekGrid.innerHTML = WEEKDAYS_MON_FIRST.map((day) => {
+        const list = State.subjects.filter((s) => (s.days || []).includes(day));
+        const isToday = day === todayName;
+        return `
+          <div class="glass-card p-3.5 ${isToday ? 'ring-1 ring-indigo-400/60 bg-indigo-500/10' : ''}">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold ${isToday ? 'text-indigo-300' : 'text-white'}">${day}</span>
+              ${isToday ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200">TODAY</span>` : ''}
+            </div>
+            <div class="space-y-1.5">
+              ${list.length === 0
+                ? `<div class="text-[11px] text-slate-500 italic">Free day</div>`
+                : list.map((s) => `
+                  <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] text-slate-200 truncate">
+                    ${escapeHtml(s.name)}
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAnalytics() {
+      const target = State.globalTarget;
+      document.getElementById('analytics-target-pill').textContent = `Target: ${target}%`;
+
+      const chartEl = document.getElementById('analytics-chart-container');
+      if (State.subjects.length === 0) {
+        chartEl.innerHTML = `<div class="text-xs text-slate-400 py-6 text-center">Add subjects to view analytics.</div>`;
+      } else {
+        chartEl.innerHTML = State.subjects.map((s) => {
+          const st = getSubjectStats(s);
+          const width = st.held > 0 ? Math.min(100, st.pct) : 0;
+          const color = st.status === 'danger' ? 'bg-rose-500' : st.status === 'warning' ? 'bg-amber-400' : 'bg-emerald-400';
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-200 truncate pr-2">${escapeHtml(s.name)}</span>
+                <span class="font-mono text-slate-300">${st.held > 0 ? st.pct.toFixed(1) : '0.0'}% <span class="text-slate-500">(${st.attended}/${st.held})</span></span>
+              </div>
+              <div class="h-5 w-full rounded-xl bg-slate-900/80 border border-slate-800 relative overflow-hidden">
+                <div class="h-full rounded-xl ${color} transition-all duration-500" style="width: ${width}%"></div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-indigo-400/90 z-10" style="left: ${target}%" title="Target ${target}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Filter dropdowns
+      const subjFilter = document.getElementById('log-filter-subject');
+      const prevSubj = subjFilter.value || 'all';
+      subjFilter.innerHTML = `<option value="all">All Subjects</option>` + State.subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      subjFilter.value = prevSubj;
+
+      const statusFilter = document.getElementById('log-filter-status').value || 'all';
+      const filteredLogs = State.logs.filter((l) =>
+        (subjFilter.value === 'all' || l.subjectId === subjFilter.value) &&
+        (statusFilter === 'all' || l.status === statusFilter)
+      );
+
+      const tbody = document.getElementById('history-log-tbody');
+      if (filteredLogs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">No matching attendance records found.</td></tr>`;
+      } else {
+        tbody.innerHTML = filteredLogs.slice(0, 60).map((l) => {
+          const subj = State.subjects.find((s) => s.id === l.subjectId);
+          const badge = l.status === 'present'
+            ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'
+            : l.status === 'absent'
+            ? 'text-rose-300 bg-rose-500/15 border-rose-500/30'
+            : 'text-amber-300 bg-amber-500/15 border-amber-500/30';
+          return `
+            <tr class="hover:bg-slate-800/30 transition">
+              <td class="py-2.5 pr-3 font-mono text-slate-300 whitespace-nowrap">${escapeHtml(l.date)}</td>
+              <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(subj ? subj.name : 'Deleted Subject')}</td>
+              <td class="py-2.5 px-3"><span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full border ${badge}">${l.status}</span></td>
+              <td class="py-2.5 pl-3 text-right">
+                <button data-del-log="${l.id}" class="del-log-btn text-slate-400 hover:text-rose-300 text-xs">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        tbody.querySelectorAll('.del-log-btn').forEach((btn) => {
+          btn.addEventListener('click', () => deleteLogEntry(btn.dataset.delLog));
+        });
+      }
+    }
+
+    function attachQuickMarkListeners(container) {
+      container.querySelectorAll('.quick-mark-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          markAttendance(btn.dataset.markId, btn.dataset.markStatus);
+        });
+      });
+    }
+
+    function renderAll() {
+      document.getElementById('today-date-pill').textContent = `${WEEKDAYS[new Date().getDay()]}, ${formatDateISO(new Date())}`;
+      renderNavigation();
+      renderSmartAlertBanner();
+      renderDashboard();
+      renderSubjectsTab();
+      renderCalendar();
+      renderTimetable();
+      renderAnalytics();
+    }
+
+    // -------------------------------------------------------------------------
+    // Subject Modal Logic
+    // -------------------------------------------------------------------------
+    function openSubjectModal(editId = null) {
+      const form = document.getElementById('subject-form');
+      form.reset();
+      const subj = editId ? State.subjects.find((s) => s.id === editId) : null;
+
+      document.getElementById('subject-modal-title').textContent = subj ? 'Edit Subject' : 'Add New Subject';
+      document.getElementById('subj-id-field').value = subj ? subj.id : '';
+      document.getElementById('subj-name-input').value = subj ? subj.name : '';
+      document.getElementById('subj-code-input').value = subj ? (subj.code || '') : '';
+      document.getElementById('subj-target-input').value = subj ? subj.target : State.globalTarget;
+      document.getElementById('subj-attended-input').value = subj ? subj.initialAttended : 0;
+      document.getElementById('subj-total-input').value = subj ? subj.initialTotal : 0;
+
+      const selectedDays = subj ? (subj.days || []) : ['Mon', 'Wed', 'Fri'];
+      const daysContainer = document.getElementById('subj-days-selector');
+      daysContainer.innerHTML = WEEKDAYS_MON_FIRST.map((day) => `
+        <label class="cursor-pointer select-none">
+          <input type="checkbox" value="${day}" ${selectedDays.includes(day) ? 'checked' : ''} class="peer hidden" />
+          <span class="inline-block px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 peer-checked:bg-indigo-500/25 peer-checked:text-indigo-200 peer-checked:border-indigo-400/50 transition">
+            ${day}
+          </span>
+        </label>
+      `).join('');
+
+      document.getElementById('subject-modal').classList.remove('hidden');
+    }
+
+    function closeSubjectModal() {
+      document.getElementById('subject-modal').classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // Export / Import Backup
+    // -------------------------------------------------------------------------
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const header = ['Subject', 'Code', 'Attended', 'Total Held', 'Missed', 'Percentage', 'Target %', 'Status'].join(',');
+      const rows = State.subjects.map((s) => {
+        const st = getSubjectStats(s);
+        return [`"${s.name.replace(/"/g, '""')}"`, `"${s.code || ''}"`, st.attended, st.held, st.missed, st.pct.toFixed(1), st.target, st.status].join(',');
+      });
+      downloadFile(`attendtrack-report-${formatDateISO(new Date())}.csv`, [header, ...rows].join('\n'), 'text/csv');
+      showToast('CSV report exported successfully', 'present');
+    }
+
+    function exportJSON() {
+      downloadFile(`attendtrack-backup-${formatDateISO(new Date())}.json`, JSON.stringify(State, null, 2), 'application/json');
+      showToast('JSON backup downloaded', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // Event Listeners Bootstrap
+    // -------------------------------------------------------------------------
+    function bindEvents() {
+      // Navigation tabs
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          renderNavigation();
+        });
+      });
+
+      document.getElementById('quick-jump-timetable-btn').addEventListener('click', () => {
+        activeTab = 'timetable';
+        renderNavigation();
+      });
+      document.getElementById('alert-view-subjects-btn').addEventListener('click', () => {
+        activeTab = 'subjects';
+        renderNavigation();
+      });
+      document.getElementById('dash-view-all-subjects-btn').addEventListener('click', () => {
+        activeTab = 'subjects';
+        renderNavigation();
+      });
+
+      // Target % slider & input
+      const updateGlobalTarget = (val) => {
+        const clamped = Math.max(50, Math.min(95, Number(val) || 75));
+        State.globalTarget = clamped;
+        State.subjects.forEach((s) => { s.target = clamped; });
+        saveState();
+        renderAll();
+      };
+      document.getElementById('global-target-slider').addEventListener('input', (e) => updateGlobalTarget(e.target.value));
+      document.getElementById('global-target-input').addEventListener('change', (e) => updateGlobalTarget(e.target.value));
+
+      // Simulator controls
+      document.getElementById('sim-subject-select').addEventListener('change', renderSimulator);
+      document.getElementById('sim-count-input').addEventListener('input', renderSimulator);
+
+      // Subject modal triggers
+      document.getElementById('sidebar-add-subject-btn').addEventListener('click', () => openSubjectModal());
+      document.getElementById('mobile-add-subject-btn').addEventListener('click', () => openSubjectModal());
+      document.getElementById('subjects-add-btn').addEventListener('click', () => openSubjectModal());
+      document.getElementById('close-subject-modal-btn').addEventListener('click', closeSubjectModal);
+      document.getElementById('cancel-subject-modal-btn').addEventListener('click', closeSubjectModal);
+
+      document.getElementById('subject-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('subj-id-field').value;
+        const name = document.getElementById('subj-name-input').value.trim();
+        const code = document.getElementById('subj-code-input').value.trim();
+        const target = Math.max(50, Math.min(95, Number(document.getElementById('subj-target-input').value) || 75));
+        const initialAttended = Math.max(0, Number(document.getElementById('subj-attended-input').value) || 0);
+        const initialTotal = Math.max(initialAttended, Number(document.getElementById('subj-total-input').value) || 0);
+        const days = Array.from(document.querySelectorAll('#subj-days-selector input:checked')).map((i) => i.value);
+
+        if (id) {
+          const existing = State.subjects.find((s) => s.id === id);
+          if (existing) {
+            Object.assign(existing, { name, code, target, initialAttended, initialTotal, days });
+            showToast(`Updated "${name}"`, 'info');
+          }
+        } else {
+          State.subjects.push({ id: `s-${Date.now()}`, name, code, target, initialAttended, initialTotal, days });
+          showToast(`Added "${name}"`, 'present');
+        }
+        saveState();
+        closeSubjectModal();
+        renderAll();
+      });
+
+      document.getElementById('subject-search-input').addEventListener('input', renderSubjectsTab);
+
+      // Calendar navigation & quick mark
+      document.getElementById('cal-prev-btn').addEventListener('click', () => {
+        calMonth--;
+        if (calMonth < 0) { calMonth = 11; calYear--; }
+        renderCalendar();
+      });
+      document.getElementById('cal-next-btn').addEventListener('click', () => {
+        calMonth++;
+        if (calMonth > 11) { calMonth = 0; calYear++; }
+        renderCalendar();
+      });
+      document.getElementById('cal-today-btn').addEventListener('click', () => {
+        const now = new Date();
+        calYear = now.getFullYear();
+        calMonth = now.getMonth();
+        selectedDateISO = formatDateISO(now);
+        renderCalendar();
+      });
+      document.querySelectorAll('.cal-quick-mark-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const subjId = document.getElementById('cal-add-subject-select').value;
+          if (!subjId) return;
+          markAttendance(subjId, btn.dataset.calStatus, selectedDateISO);
+        });
+      });
+
+      // Mark all today present
+      document.getElementById('mark-all-today-present-btn').addEventListener('click', () => {
+        const todayName = WEEKDAYS[new Date().getDay()];
+        const todayISO = formatDateISO(new Date());
+        const list = State.subjects.filter((s) => (s.days || []).includes(todayName));
+        if (list.length === 0) {
+          showToast('No classes scheduled for today', 'info');
+          return;
+        }
+        list.forEach((s) => {
+          State.logs.unshift({ id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, subjectId: s.id, date: todayISO, status: 'present' });
+        });
+        saveState();
+        renderAll();
+        showToast(`Marked all ${list.length} classes present for today!`, 'present');
+      });
+
+      // Analytics filters
+      document.getElementById('log-filter-subject').addEventListener('change', renderAnalytics);
+      document.getElementById('log-filter-status').addEventListener('change', renderAnalytics);
+
+      // Export / Import / Reset
+      document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+      document.getElementById('export-json-btn').addEventListener('click', exportJSON);
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed.subjects) || !Array.isArray(parsed.logs)) throw new Error('Invalid format');
+            State = {
+              globalTarget: Number(parsed.globalTarget) || 75,
+              subjects: parsed.subjects,
+              logs: parsed.logs,
+            };
+            saveState();
+            renderAll();
+            showToast('Backup imported successfully!', 'present');
+          } catch {
+            showToast('Invalid JSON backup file', 'absent');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('reset-sample-btn').addEventListener('click', () => {
+        openConfirmModal('Reset to Sample Data', 'Replace your current subjects and logs with the default BSc IT sample dataset?', () => {
+          State = getSampleState();
+          saveState();
+          renderAll();
+          showToast('Sample data restored', 'info');
+        });
+      });
+
+      document.getElementById('clear-all-btn').addEventListener('click', () => {
+        openConfirmModal('Clear All Data', 'This will permanently delete all subjects and attendance records from localStorage.', () => {
+          State = { globalTarget: 75, subjects: [], logs: [] };
+          saveState();
+          renderAll();
+          showToast('All attendance data cleared', 'absent');
+        });
+      });
+
+      // Confirm modal buttons
+      document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        pendingConfirmCallback = null;
+      });
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (pendingConfirmCallback) {
+          pendingConfirmCallback();
+          pendingConfirmCallback = null;
+        }
+      });
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      bindEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
